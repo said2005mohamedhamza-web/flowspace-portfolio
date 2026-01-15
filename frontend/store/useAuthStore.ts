@@ -73,12 +73,20 @@ export const useAuthStore = create<AuthState>((set) => ({
 
     checkAuth: async () => {
         const token = localStorage.getItem('token');
-        if (!token) return;
+        if (!token) {
+            set({ isAuthenticated: false, isLoading: false });
+            return;
+        }
 
         set({ isLoading: true });
         try {
             const response = await api.get('/auth/me');
-            set({ user: response.data.data.user, isAuthenticated: true, isLoading: false });
+            set({
+                user: response.data.data.user,
+                isAuthenticated: true,
+                isLoading: false,
+                token: token
+            });
         } catch (error) {
             localStorage.removeItem('token');
             set({ user: null, token: null, isAuthenticated: false, isLoading: false });

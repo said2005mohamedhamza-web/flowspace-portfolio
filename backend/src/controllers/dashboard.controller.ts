@@ -1,6 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
 import { PrismaClient, TaskStatus } from '@prisma/client';
-import { AppError } from '../middleware/errorHandler';
 
 const prisma = new PrismaClient();
 

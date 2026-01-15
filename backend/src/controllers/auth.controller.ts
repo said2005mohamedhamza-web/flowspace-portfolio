@@ -58,30 +58,48 @@ export const register = async (
         // Hash password
         const hashedPassword = await bcrypt.hash(password, 12);
 
-        // Create user
-        const user = await prisma.user.create({
-            data: {
-                email,
-                password: hashedPassword,
-                name,
-            },
-            select: {
-                id: true,
-                email: true,
-                name: true,
-                role: true,
-                createdAt: true,
-            },
+        // Create user and a default workspace in a transaction
+        const result = await prisma.$transaction(async (tx) => {
+            const newUser = await tx.user.create({
+                data: {
+                    email,
+                    password: hashedPassword,
+                    name,
+                },
+            });
+
+            const workspace = await tx.workspace.create({
+                data: {
+                    name: `${name}'s Workspace`,
+                    creatorId: newUser.id,
+                },
+            });
+
+            await tx.workspaceMember.create({
+                data: {
+                    userId: newUser.id,
+                    workspaceId: workspace.id,
+                    role: 'OWNER',
+                },
+            });
+
+            return { newUser, workspace };
         });
 
+        const { newUser } = result;
+
         // Generate tokens
-        const { accessToken, refreshToken } = generateTokens(user.id, user.email);
+        const { accessToken, refreshToken } = generateTokens(newUser.id, newUser.email);
 
         res.status(201).json({
             status: 'success',
             message: 'User registered successfully',
             data: {
-                user,
+                user: {
+                    id: newUser.id,
+                    email: newUser.email,
+                    name: newUser.name,
+                },
                 accessToken,
                 refreshToken,
             },

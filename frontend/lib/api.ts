@@ -59,4 +59,14 @@ export const createTask = async (data: any) => {
     return response.data;
 };
 
+export const getWorkspaces = async () => {
+    const response = await api.get('/workspaces');
+    return response.data;
+};
+
+export const seedDemoData = async () => {
+    const response = await api.post('/debug/seed');
+    return response.data;
+};
+
 export default api;

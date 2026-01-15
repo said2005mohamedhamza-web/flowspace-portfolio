@@ -16,6 +16,7 @@ import projectRoutes from './routes/project.routes';
 import workspaceRoutes from './routes/workspace.routes';
 import notificationRoutes from './routes/notification.routes';
 import dashboardRoutes from './routes/dashboard.routes';
+import debugRoutes from './routes/debug.routes';
 
 // Load environment variables
 dotenv.config();
@@ -56,6 +57,7 @@ app.use('/api/projects', projectRoutes);
 app.use('/api/workspaces', workspaceRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/debug', debugRoutes);
 
 // WebSocket connection
 io.on('connection', (socket) => {

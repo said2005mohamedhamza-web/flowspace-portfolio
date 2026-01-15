@@ -3,53 +3,42 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, Search, Filter, MoreVertical, Folder, Calendar, AlertCircle, Loader2, X } from 'lucide-react';
-import { getProjects, createProject } from '@/lib/api';
+import { getProjects, createProject, getWorkspaces } from '@/lib/api';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 
-// Define schema for creating a project
 const createProjectSchema = z.object({
     name: z.string().min(1, 'Project name is required'),
     description: z.string().optional(),
-    workspaceId: z.string().min(1, 'Workspace ID is required'), // In real app, we'd select from user's workspaces
-    status: z.string().optional(),
-    color: z.string().optional(),
+    workspaceId: z.string().min(1, 'Workspace is required'),
 });
 
 type CreateProjectForm = z.infer<typeof createProjectSchema>;
 
 export default function ProjectsPage() {
     const [projects, setProjects] = useState<any[]>([]);
+    const [workspaces, setWorkspaces] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const { user } = useAuthStore();
 
-    // For now, if we don't have workspaces loaded in store, we might need to fetch them
-    // But let's assume for this "Quick Start" we hardcode or find the first one from an API
-    // Actually, createProject requires workspaceId. 
-    // Let's first fetch projects, and if any exists, we use its workspaceId for new ones?
-    // Or better, we need a "getWorkspaces" call. 
-    // For simplicity in this turn, I will hardcode a workspace ID if user has one, 
-    // OR I will fetch workspaces first. 
-
-    // Simplification: We will just try to create with a dummy ID if we don't have one, 
-    // BUT the backend validation will fail.
-    // Solution: Fetch workspaces or use a "Personal" workspace logic if backend supported it.
-    // The backend `getAllProjects` wraps `prisma.project.findMany`.
-
-    // Let's just fetch projects first.
     useEffect(() => {
-        fetchProjects();
+        fetchData();
     }, []);
 
-    const fetchProjects = async () => {
+    const fetchData = async () => {
+        setLoading(true);
         try {
-            const res = await getProjects();
-            setProjects(res.data.projects);
+            const [projRes, workRes] = await Promise.all([
+                getProjects(),
+                getWorkspaces()
+            ]);
+            setProjects(projRes.data.projects);
+            setWorkspaces(workRes.data.workspaces);
         } catch (error) {
-            console.error("Failed to fetch projects", error);
+            console.error("Failed to fetch data", error);
         } finally {
             setLoading(false);
         }
@@ -75,7 +64,7 @@ export default function ProjectsPage() {
                 </div>
             </div>
 
-            {/* Filters and Search - Visual Only for now */}
+            {/* Filters and Search */}
             <div className="flex flex-col sm:flex-row gap-4 bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700">
                 <div className="relative flex-1">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
@@ -121,20 +110,14 @@ export default function ProjectsPage() {
                             initial={{ opacity: 0, scale: 0.95 }}
                             animate={{ opacity: 1, scale: 1 }}
                             whileHover={{ y: -4 }}
-                            transition={{ duration: 0.2 }}
                             className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden hover:shadow-md transition-all cursor-pointer group"
                         >
                             <div className="h-2 w-full bg-gradient-to-r from-blue-500 to-purple-500" />
                             <div className="p-6">
                                 <div className="flex justify-between items-start">
-                                    <div>
-                                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white group-hover:text-blue-600 transition-colors">
-                                            {project.name}
-                                        </h3>
-                                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                                            Updated {new Date(project.updatedAt).toLocaleDateString()}
-                                        </p>
-                                    </div>
+                                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white group-hover:text-blue-600 transition-colors">
+                                        {project.name}
+                                    </h3>
                                     <button className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
                                         <MoreVertical className="w-5 h-5" />
                                     </button>
@@ -144,16 +127,13 @@ export default function ProjectsPage() {
                                 </p>
                                 <div className="mt-6 flex items-center justify-between">
                                     <div className="flex -space-x-2">
-                                        {/* Mock avatars */}
-                                        {[1, 2, 3].map((i) => (
-                                            <div key={i} className="h-8 w-8 rounded-full bg-gray-200 border-2 border-white dark:border-gray-800 flex items-center justify-center text-xs font-medium text-gray-600">
-                                                U{i}
-                                            </div>
+                                        {[1, 2].map((i) => (
+                                            <div key={i} className="h-8 w-8 rounded-full bg-gray-200 border-2 border-white dark:border-gray-800 flex items-center justify-center text-[10px] font-bold">U{i}</div>
                                         ))}
                                     </div>
-                                    <div className="ml-2 flex items-center text-sm text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded-full">
-                                        <Calendar className="mr-1.5 h-4 w-4 flex-shrink-0" />
-                                        <span>{project._count?.tasks || 0} tasks</span>
+                                    <div className="flex items-center text-xs text-gray-500 dark:text-gray-400">
+                                        <Calendar className="mr-1 h-3 w-3" />
+                                        {new Date(project.updatedAt).toLocaleDateString()}
                                     </div>
                                 </div>
                             </div>
@@ -162,29 +142,28 @@ export default function ProjectsPage() {
                 </div>
             )}
 
-            {/* Create Project Modal */}
             <CreateProjectModal
                 isOpen={isCreateModalOpen}
                 onClose={() => setIsCreateModalOpen(false)}
-                onSuccess={() => {
-                    setIsCreateModalOpen(false);
-                    fetchProjects();
-                }}
+                workspaces={workspaces}
+                onSuccess={fetchData}
             />
         </div>
     );
 }
 
-function CreateProjectModal({ isOpen, onClose, onSuccess }: { isOpen: boolean; onClose: () => void; onSuccess: () => void }) {
-    const { register, handleSubmit, formState: { errors }, reset } = useForm<CreateProjectForm>({
+function CreateProjectModal({ isOpen, onClose, workspaces, onSuccess }: { isOpen: boolean; onClose: () => void; workspaces: any[]; onSuccess: () => void }) {
+    const { register, handleSubmit, formState: { errors }, reset, setValue } = useForm<CreateProjectForm>({
         resolver: zodResolver(createProjectSchema)
     });
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState('');
 
-    // In a real scenario, we'd fetch workspaces. Here we might need to ask the user to enter a workspace ID 
-    // or we fetch one. For the purposes of this demo, we'll try to find one or fail gracefully.
-    // Ideally, we'd have a dropdown of workspaces.
+    useEffect(() => {
+        if (workspaces.length > 0) {
+            setValue('workspaceId', workspaces[0].id);
+        }
+    }, [workspaces, setValue]);
 
     const onSubmit = async (data: CreateProjectForm) => {
         setIsSubmitting(true);
@@ -194,8 +173,7 @@ function CreateProjectModal({ isOpen, onClose, onSuccess }: { isOpen: boolean; o
             reset();
             onSuccess();
         } catch (error: any) {
-            console.error(error);
-            setSubmitError(error.response?.data?.message || 'Failed to create project. Ensure you have a workspace ID.');
+            setSubmitError(error.response?.data?.message || 'Failed to create project.');
         } finally {
             setIsSubmitting(false);
         }
@@ -205,74 +183,31 @@ function CreateProjectModal({ isOpen, onClose, onSuccess }: { isOpen: boolean; o
         <AnimatePresence>
             {isOpen && (
                 <>
-                    {/* Backdrop */}
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        onClick={onClose}
-                        className="fixed inset-0 bg-black/50 z-40 backdrop-blur-sm"
-                    />
-
-                    {/* Modal */}
-                    <motion.div
-                        initial={{ opacity: 0, scale: 0.95, y: 20 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                        className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-full max-w-md bg-white dark:bg-gray-900 rounded-xl shadow-2xl p-6 border border-gray-100 dark:border-gray-800"
-                    >
+                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} className="fixed inset-0 bg-black/50 z-40 backdrop-blur-sm" />
+                    <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-full max-w-md bg-white dark:bg-gray-900 rounded-xl shadow-2xl p-6">
                         <div className="flex justify-between items-center mb-6">
-                            <h2 className="text-xl font-bold text-gray-900 dark:text-white">Create New Project</h2>
-                            <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
-                                <X className="w-5 h-5" />
-                            </button>
+                            <h2 className="text-xl font-bold text-gray-900 dark:text-white">New Project</h2>
+                            <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
                         </div>
-
-                        {submitError && (
-                            <div className="mb-4 p-3 bg-red-50 text-red-600 text-sm rounded-lg flex items-center">
-                                <AlertCircle className="w-4 h-4 mr-2" />
-                                {submitError}
-                            </div>
-                        )}
-
+                        {submitError && <div className="mb-4 p-3 bg-red-50 text-red-600 text-sm rounded-lg flex items-center"><AlertCircle className="w-4 h-4 mr-2" />{submitError}</div>}
                         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Project Name</label>
-                                <input
-                                    {...register('name')}
-                                    className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-white"
-                                    placeholder="e.g. Website Redesign"
-                                />
+                                <label className="block text-sm font-medium mb-1">Project Name</label>
+                                <input {...register('name')} className="w-full px-4 py-2 border rounded-lg dark:bg-gray-800" placeholder="Project name..." />
                                 {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name.message}</p>}
                             </div>
-
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Workspace ID (Temp)</label>
-                                <input
-                                    {...register('workspaceId')}
-                                    className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-white"
-                                    placeholder="Paste a Workspace ID here"
-                                />
-                                <p className="text-xs text-gray-500 mt-1">Temporary: You'll need a valid workspace ID from the database.</p>
-                                {errors.workspaceId && <p className="text-red-500 text-xs mt-1">{errors.workspaceId.message}</p>}
+                                <label className="block text-sm font-medium mb-1">Workspace</label>
+                                <select {...register('workspaceId')} className="w-full px-4 py-2 border rounded-lg dark:bg-gray-800">
+                                    {workspaces.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+                                </select>
                             </div>
-
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Description</label>
-                                <textarea
-                                    {...register('description')}
-                                    rows={3}
-                                    className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-white"
-                                    placeholder="Project goals and details..."
-                                />
+                                <label className="block text-sm font-medium mb-1">Description</label>
+                                <textarea {...register('description')} rows={3} className="w-full px-4 py-2 border rounded-lg dark:bg-gray-800" placeholder="Optional description..." />
                             </div>
-
-                            <button
-                                type="submit"
-                                disabled={isSubmitting}
-                                className="w-full flex justify-center items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
-                            >
-                                {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Create Project'}
+                            <button disabled={isSubmitting} className="w-full py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50">
+                                {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin mx-auto" /> : 'Create Project'}
                             </button>
                         </form>
                     </motion.div>
